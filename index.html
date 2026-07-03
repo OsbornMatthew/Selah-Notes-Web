@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Selah Notes</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%230D0B08%22/><text x=%2250%%22 y=%2265%%22 font-size=%2260%%22 text-anchor=%22middle%22 fill=%22%23D4AF37%22>S</text></svg>">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.6/quill.snow.min.css" rel="stylesheet">
+<style>
+:root{
+  --bg-top:#1A1408; --bg-bottom:#0A0907; --bg:#0D0B08;
+  --gold:#D4AF37; --gold-bright:#F1C84A; --gold-muted:#8A7430; --gold-soft:rgba(212,175,55,.2);
+  --glass-fill:rgba(255,255,255,.07); --glass-fill-hi:rgba(255,255,255,.13); --glass-border:rgba(212,175,55,.2); --glass-border-strong:rgba(212,175,55,.45);
+  --text-primary:#F5EFE0; --text-secondary:#B8AD96; --text-faint:#7A715F;
+  --divider:rgba(212,175,55,.12); --danger:#E0788A;
+  --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'URW Palladio L', P052, serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:var(--sans); color:var(--text-primary);
+  min-height:100vh; overflow-x:hidden;
+  position:relative;
+}
+#bg-layer{
+  position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background: radial-gradient(ellipse at 20% -10%, #241c0d 0%, transparent 55%),
+              radial-gradient(ellipse at 100% 0%, #1c1608 0%, transparent 45%),
+              radial-gradient(ellipse at 0% 100%, #1c1608 0%, transparent 50%),
+              linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+}
+#app{max-width:560px; margin:0 auto; min-height:100vh; position:relative; display:flex; flex-direction:column;}
+::selection{background:var(--gold-soft); color:var(--gold-bright);}
+a{color:inherit;}
+button{font-family:inherit;}
+
+/* ---- Responsive breakpoints: phone (default) / tablet / laptop+ ---- */
+@media (min-width:601px){
+  #app{max-width:640px;}
+}
+@media (min-width:900px){
+  #app{
+    max-width:760px;
+  }
+}
+@media (min-width:1200px){
+  #app{max-width:100%;}
+}
+
+/* ---- Topbar ---- */
+.topbar{
+  position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
+  padding:16px 16px 12px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  background:linear-gradient(180deg, rgba(13,11,8,.92) 60%, rgba(13,11,8,0));
+}
+.topbar h1{font-family:var(--serif); font-weight:600; font-size:clamp(21px, 2.4vw, 26px); color:var(--gold); letter-spacing:.3px; margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.icon-btn{
+  width:38px; height:38px; border-radius:50%; border:1px solid var(--glass-border); background:var(--glass-fill);
+  color:var(--gold); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
+  transition:background .15s, transform .1s;
+}
+.icon-btn:hover{background:var(--glass-fill-hi);}
+.icon-btn:active{transform:scale(.94);}
+.icon-btn.danger{color:var(--danger);}
+.avatar-btn{width:30px;height:30px;border-radius:50%;background:var(--gold);color:#000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;cursor:pointer;border:none;flex-shrink:0;}
+
+/* ---- Glass card ---- */
+.glass{
+  background:linear-gradient(135deg, var(--glass-fill-hi), var(--glass-fill));
+  border:1px solid var(--glass-border); border-radius:16px;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.glass.blur{backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);}
+.glass.selected{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 8px 24px rgba(0,0,0,.35);}
+.glass.pinned{border-color:rgba(212,175,55,.45);}
+
+/* ---- Content area ---- */
+.content{flex:1; padding:0 16px 100px; overflow-y:auto;}
+.search-wrap{padding:0 16px 10px;}
+@media (min-width:601px){ .content{padding:0 24px 110px;} .search-wrap{padding:0 24px 12px;} }
+@media (min-width:900px){ .content{padding:0 32px 120px;} .search-wrap{padding:0 32px 14px;} }
+.search-box{display:flex; align-items:center; gap:8px; padding:11px 14px; border-radius:16px;}
+.search-box input{flex:1; background:none; border:none; outline:none; color:var(--text-primary); font-size:15px;}
+.search-box input::placeholder{color:var(--text-faint);}
+.search-box svg{color:var(--gold); flex-shrink:0;}
+
+/* ---- Lists ---- */
+.item-row{padding:12px 14px; margin-bottom:12px; display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none;}
+.item-row:active{transform:scale(.995);}
+.folder-icon{width:42px;height:42px;border-radius:11px;background:rgba(138,116,48,.18);border:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--gold);}
+.item-title{font-weight:600; font-size:16px; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.note-row .item-title{color:var(--gold); font-size:15px;}
+.item-sub{color:var(--text-secondary); font-size:13px; margin-top:3px;}
+.item-preview{color:var(--text-secondary); font-size:12.5px; margin-top:4px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.item-date{color:var(--text-faint); font-size:10.5px; margin-top:6px;}
+.pin-ico{color:var(--gold); flex-shrink:0;}
+.select-check{color:var(--text-secondary); flex-shrink:0;}
+.select-check.on{color:var(--gold);}
+
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.grid .glass{padding:14px; display:flex; flex-direction:column; min-height:120px; cursor:pointer;}
+@media (min-width:601px){ .grid{grid-template-columns:repeat(3,1fr);} }
+@media (min-width:900px){ .grid{grid-template-columns:repeat(4,1fr); gap:14px;} }
+@media (min-width:1200px){ .grid{grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px;} }
+
+.empty-state{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:80px 24px; color:var(--text-secondary);}
+.empty-state svg{color:var(--gold-muted); margin-bottom:16px;}
+.empty-state h3{color:var(--text-primary); font-size:18px; margin:0 0 8px;}
+.empty-state p{margin:0; font-size:14px;}
+
+/* ---- FAB ---- */
+.fab{
+  position:fixed; bottom:26px; left:50%; transform:translateX(calc(-50% + 220px)); z-index:30;
+  background:var(--gold); color:#000; border:none; border-radius:28px; padding:15px 22px;
+  display:flex; align-items:center; gap:8px; font-weight:600; font-size:14.5px; cursor:pointer;
+  box-shadow:0 8px 22px rgba(212,175,55,.35); max-width:calc(100% - 32px);
+}
+.fab.round{padding:16px; border-radius:50%;}
+.fab:active{transform:translateX(calc(-50% + 220px)) scale(.95);}
+@media (max-width:600px){ .fab{transform:translateX(-50%); left:auto; right:20px;} .fab:active{transform:scale(.95);} }
+@media (min-width:601px) and (max-width:899px){
+  .fab{transform:translateX(calc(-50% + 260px));}
+  .fab:active{transform:translateX(calc(-50% + 260px)) scale(.95);}
+}
+@media (min-width:900px) and (max-width:1199px){
+  .fab{transform:translateX(calc(-50% + 320px));}
+  .fab:active{transform:translateX(calc(-50% + 320px)) scale(.95);}
+}
+@media (min-width:1200px){
+  .fab{left:auto; right:36px; transform:none;}
+  .fab:active{transform:scale(.95);}
+}
+
+/* ---- Modal / bottom sheet ---- */
+.overlay{position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:100; display:flex; align-items:flex-end; justify-content:center; animation:fadeIn .15s ease;}
+.overlay.center{align-items:center;}
+@keyframes fadeIn{from{opacity:0} to{opacity:1}}
+.sheet{width:100%; max-width:560px; padding:16px 16px 32px; animation:slideUp .2s ease;}
+@media (min-width:601px){ .sheet{max-width:640px;} }
+@media (min-width:900px){ .sheet{max-width:520px; padding-bottom:40px;} }
+@keyframes slideUp{from{transform:translateY(24px); opacity:0} to{transform:translateY(0); opacity:1}}
+.sheet .glass{padding:14px; backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px);}
+.sheet-title{color:var(--gold); font-weight:700; font-size:15px; padding:4px 8px 12px;}
+.sheet-item{display:flex; align-items:center; gap:12px; padding:12px 8px; cursor:pointer; border-radius:10px; color:var(--text-primary); font-size:15px;}
+.sheet-item:hover{background:rgba(255,255,255,.04);}
+.sheet-item.danger{color:var(--danger);}
+.sheet-item svg{color:var(--gold); flex-shrink:0;}
+.sheet-item.danger svg{color:var(--danger);}
+.sheet-divider{height:1px; background:var(--divider); margin:6px 0;}
+
+.dialog-wrap{width:100%; max-width:400px; padding:16px;}
+.dialog{padding:20px;}
+.dialog h3{margin:0 0 14px; color:var(--gold); font-size:17px; font-weight:700;}
+.dialog input, .dialog textarea{
+  width:100%; background:var(--glass-fill); border:1px solid var(--glass-border); border-radius:12px;
+  padding:12px 14px; color:var(--text-primary); font-size:15px; outline:none; font-family:inherit;
+}
+.dialog input:focus, .dialog textarea:focus{border-color:var(--gold);}
+.dialog-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:18px;}
+.btn{padding:10px 16px; border-radius:10px; border:1px solid var(--glass-border); background:var(--glass-fill); color:var(--text-primary); cursor:pointer; font-size:14px; font-weight:600;}
+.btn.primary{background:var(--gold); color:#000; border-color:var(--gold);}
+.btn.danger{background:rgba(224,120,138,.15); border-color:var(--danger); color:var(--danger);}
+.btn:disabled{opacity:.5; cursor:default;}
+
+/* ---- Auth ---- */
+.auth-screen{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 28px; text-align:center;}
+.auth-logo{width:76px; height:76px; margin-bottom:18px;}
+.auth-screen h1{font-family:var(--serif); color:var(--gold); font-size:clamp(26px, 3vw, 32px); margin:0 0 6px; font-weight:600;}
+.auth-screen .tag{color:var(--text-secondary); font-size:13.5px; margin:0 0 30px; letter-spacing:.4px;}
+.auth-card{width:100%; max-width:400px; padding:24px 22px;}
+@media (min-width:900px){ .auth-card{padding:32px 30px;} .auth-logo{width:88px; height:88px;} }
+.field{margin-bottom:14px; text-align:left;}
+.field label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:6px; font-weight:600;}
+.field input{width:100%; background:var(--glass-fill); border:1px solid var(--glass-border); border-radius:12px; padding:13px 14px; color:var(--text-primary); font-size:15px; outline:none;}
+.field input:focus{border-color:var(--gold);}
+.auth-error{color:var(--danger); font-size:13px; margin:4px 0 14px; text-align:left;}
+.auth-submit{width:100%; padding:14px; border-radius:12px; border:none; background:var(--gold); color:#000; font-weight:700; font-size:15px; cursor:pointer; margin-top:6px;}
+.auth-submit:disabled{opacity:.6;}
+.auth-switch{margin-top:20px; font-size:13.5px; color:var(--text-secondary);}
+.auth-switch b{color:var(--gold); cursor:pointer; font-weight:600;}
+.auth-forgot{margin-top:12px; font-size:13px; color:var(--text-faint); cursor:pointer;}
+
+/* ---- Splash ---- */
+.splash{flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column;}
+.spinner{width:22px;height:22px;border:2px solid var(--glass-border); border-top-color:var(--gold); border-radius:50%; animation:spin .8s linear infinite; margin-top:20px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- Note editor ---- */
+.note-card{margin:16px; padding:20px; display:flex; flex-direction:column; min-height:calc(100vh - 160px);}
+.note-title-input{width:100%; background:none; border:none; outline:none; color:var(--gold); font-size:21px; font-weight:700; font-family:var(--serif); padding:0;}
+@media (min-width:601px){ .note-card{margin:20px 24px; padding:26px;} }
+@media (min-width:900px){ .note-card{margin:24px 32px; padding:32px;} .note-title-input{font-size:24px;} .ql-editor, .note-static{font-size:17px;} }
+@media (min-width:1200px){ .note-card{margin:24px 40px; width:auto;} }
+.note-meta{display:flex; justify-content:space-between; color:var(--text-faint); font-size:11.5px; margin-top:4px;}
+.note-divider{height:1px; background:var(--divider); margin:14px 0 10px;}
+.ql-container{flex:1; border:none !important; font-family:var(--sans); font-size:16px;}
+.ql-editor{color:var(--text-primary); padding:0; line-height:1.55;}
+.ql-editor.ql-blank::before{color:var(--text-faint); font-style:normal; left:0;}
+.note-static{color:var(--text-primary); font-size:16px; line-height:1.6; white-space:pre-wrap; flex:1;}
+
+/* ---- Format sheet ---- */
+.fmt-row{display:flex; gap:8px; margin-bottom:6px;}
+.fmt-btn{flex:1; padding:10px; border-radius:10px; border:1px solid var(--glass-border); background:var(--glass-fill); color:var(--text-primary); display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; font-size:11px;}
+.fmt-btn.active{background:var(--gold-soft); border-color:var(--gold); color:var(--gold);}
+.fmt-label{color:var(--text-secondary); font-size:12px; font-weight:600; margin:14px 0 8px;}
+.color-dot{padding:9px 18px; border-radius:10px; font-weight:600; cursor:pointer; border:1px solid;}
+
+/* ---- Lock screen ---- */
+.lock-screen{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 32px; text-align:center;}
+.lock-sub{color:var(--text-secondary); font-size:14.5px; margin:14px 0 6px;}
+.lock-msg{font-size:13px; min-height:18px; margin-bottom:10px;}
+.lock-msg.err{color:var(--danger);}
+.lock-msg.ok{color:var(--gold);}
+.dots{display:flex; gap:10px; justify-content:center; margin:18px 0 26px;}
+.dot{width:13px; height:13px; border-radius:50%; border:1.5px solid var(--gold); transition:background .1s;}
+.dot.filled{background:var(--gold);}
+.dot.err{border-color:var(--danger); background:var(--danger);}
+.keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; width:100%; max-width:280px;}
+.key{aspect-ratio:1; border-radius:50%; border:1px solid var(--glass-border); background:var(--glass-fill); color:var(--text-primary); font-size:22px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.key:active{background:var(--glass-fill-hi);}
+.key.empty{visibility:hidden; cursor:default;}
+
+/* ---- Toast ---- */
+#toast-host{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center; width:100%; pointer-events:none;}
+.toast{background:var(--bg-top); border:1px solid var(--glass-border); color:var(--text-primary); padding:12px 18px; border-radius:12px; font-size:14px; box-shadow:0 8px 20px rgba(0,0,0,.4); max-width:90%; text-align:center;}
+
+/* ---- Segment / small controls ---- */
+.selecting-bar{display:flex; align-items:center; gap:10px;}
+.chip{font-size:11px; padding:4px 9px; border-radius:20px; background:var(--gold-soft); color:var(--gold); font-weight:600;}
+.setup-banner{margin:16px; padding:16px; font-size:13px; color:var(--text-secondary); line-height:1.6;}
+.setup-banner b{color:var(--gold);}
+.setup-banner code{background:rgba(0,0,0,.3); padding:1px 6px; border-radius:5px; color:var(--gold-bright); font-size:12px;}
+.hidden{display:none !important;}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div id="app"></div>
+<div id="toast-host"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.6/quill.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  signOut as fbSignOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+import {
+  getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, getDocs, query,
+  where, writeBatch, Timestamp, enableIndexedDbPersistence
+} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+
+/* =========================================================================
+   FIREBASE CONFIG
+   Reused from the Android app's google-services.json (same Firebase
+   project: selah-notes-ebc6a) so notes stay in sync across devices.
+
+   IMPORTANT for production deployment:
+   1. In Firebase Console → Project settings → General, add a **Web app**
+      to this project if one doesn't exist yet, and copy its config here
+      (the appId below is a placeholder and works for Auth/Firestore, but
+      a real Web appId is recommended).
+   2. In Firebase Console → Authentication → Settings → Authorized domains,
+      add the domain you deploy this to (e.g. yourname.github.io or your
+      Netlify domain) — otherwise sign-in/sign-up will be blocked there.
+   ========================================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyBmeB14PJcUQmff2G8MRtkEzjxF5F0lHgA",
+  authDomain: "selah-notes-ebc6a.firebaseapp.com",
+  projectId: "selah-notes-ebc6a",
+  storageBucket: "selah-notes-ebc6a.firebasestorage.app",
+  messagingSenderId: "263815560706",
+  appId: "1:263815560706:web:selahnotesweb0000000000"
+};
+
+let fbApp, auth, db, firebaseReady = false, firebaseError = null;
+try {
+  fbApp = initializeApp(firebaseConfig);
+  auth = getAuth(fbApp);
+  db = getFirestore(fbApp);
+  setPersistence(auth, browserLocalPersistence).catch(()=>{});
+  try { enableIndexedDbPersistence(db).catch(()=>{}); } catch(e){}
+  firebaseReady = true;
+} catch (e) { firebaseError = e; }
+
+/* ========================= Small helpers ========================= */
+const $ = (sel, el=document) => el.querySelector(sel);
+const el = (tag, attrs={}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else if (k === 'html') n.innerHTML = v;
+    else if (v !== null && v !== undefined) n.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) { if (kid==null) continue; n.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid); }
+  return n;
+};
+const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+  const r = Math.random()*16|0, v = c==='x'?r:(r&0x3|0x8); return v.toString(16);
+});
+function toast(msg, ms=2600){
+  const t = el('div',{class:'toast'}, msg);
+  $('#toast-host').appendChild(t);
+  setTimeout(()=>{ t.style.transition='opacity .3s'; t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, ms);
+}
+function fmtDate(d){
+  if(!d) return '';
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let h=d.getHours(), ap=h>=12?'PM':'AM'; h=h%12; if(h===0)h=12;
+  const mm=String(d.getMinutes()).padStart(2,'0');
+  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${h}:${mm} ${ap}`;
+}
+function fmtShort(d){ if(!d) return ''; const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${months[d.getMonth()]} ${d.getDate()}`; }
+function fmtDMY(d){ if(!d) return ''; return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`; }
+function initials(email){ return (email||'?').trim()[0]?.toUpperCase() || '?'; }
+function icon(name, size=20){
+  const paths = {
+    folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    sort:'<path d="M7 12h10M4 6h16M10 18h4"/>',
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    list:'<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+    details:'<rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/>',
+    plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    pin:'<path d="M12 2l1.5 5.5L19 9l-5 3 1 6-3-3.5L9 18l1-6-5-3 5.5-1.5z"/>',
+    rename:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    delete:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><line x1="10" y1="13" x2="14" y2="13"/>',
+    unarchive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><polyline points="10 15 12 13 14 15"/><line x1="12" y1="13" x2="12" y2="17"/>',
+    select:'<circle cx="12" cy="12" r="9"/><polyline points="8.5 12 11 14.5 15.5 9.5"/>',
+    close:'<line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/>',
+    back:'<polyline points="15 18 9 12 15 6"/>',
+    edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    check:'<polyline points="20 6 9 17 4 12"/>',
+    share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/>',
+    format:'<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+    account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    password:'<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    bin:'<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    move:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M12 11v4M10 13h4"/>',
+    lock:'<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    restore:'<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+    empty:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    note:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  };
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]||''}</svg>`;
+}
+
+/* ========================= App / data state ========================= */
+const state = {
+  user: null,
+  screen: 'splash', // splash | auth | folders | notesList | noteView | archive | recycleBin | lock
+  authMode: 'login', authError: '',
+  folders: [], notes: [], noteCounts: {},
+  folderSort: 'newest', folderView: 'list',
+  noteSort: 'newest', noteView: 'list',
+  currentFolder: null,
+  currentNote: null, noteIsEditing: false, noteIsNew: false, quill: null,
+  search: '', searching: false, searchResults: [], searchFolders: [],
+  selected: new Set(), selecting: false,
+  archiveFolders: [], archiveNotes: [], archiveSelected: new Set(),
+  binItems: [], binSelected: new Set(),
+  lockMode: null, lockNext: null,
+  loading: true,
+};
+try { state.folderView = localStorage.getItem('sn_folder_view') || 'list'; } catch(e){}
+try { state.noteView = localStorage.getItem('sn_note_view') || 'list'; } catch(e){}
+
+/* ========================= Firestore data layer ========================= */
+const Data = {
+  uid(){ return state.user?.uid; },
+  foldersCol(){ return collection(db, 'users', this.uid(), 'folders'); },
+  notesCol(){ return collection(db, 'users', this.uid(), 'notes'); },
+  userDoc(){ return doc(db, 'users', this.uid()); },
+
+  folderToMap(f){
+    return { name:f.name, createdAt: Timestamp.fromDate(f.createdAt), deletedAt: f.deletedAt?Timestamp.fromDate(f.deletedAt):null, isPinned:!!f.isPinned, isArchived:!!f.isArchived };
+  },
+  folderFromDoc(d){
+    const v = d.data();
+    return { id:d.id, name:v.name||'', createdAt: v.createdAt?.toDate?.()||new Date(), deletedAt: v.deletedAt?.toDate?.()||null, isPinned:!!v.isPinned, isArchived:!!v.isArchived };
+  },
+  noteToMap(n){
+    return { title:n.title, content:n.content, folderId:n.folderId, createdAt:Timestamp.fromDate(n.createdAt), updatedAt:Timestamp.fromDate(n.updatedAt), isPinned:!!n.isPinned, isArchived:!!n.isArchived, deletedAt:n.deletedAt?Timestamp.fromDate(n.deletedAt):null, deletedWithFolder:!!n.deletedWithFolder };
+  },
+  noteFromDoc(d){
+    const v = d.data();
+    return { id:d.id, title:v.title||'', content:v.content||'', folderId:v.folderId||'', createdAt:v.createdAt?.toDate?.()||new Date(), updatedAt:v.updatedAt?.toDate?.()||new Date(), isPinned:!!v.isPinned, isArchived:!!v.isArchived, deletedAt:v.deletedAt?.toDate?.()||null, deletedWithFolder:!!v.deletedWithFolder };
+  },
+  isExpired(deletedAt){ if(!deletedAt) return false; return (Date.now()-deletedAt.getTime()) >= 30*24*60*60*1000; },
+
+  async getAllFoldersRaw(){ const snap = await getDocs(this.foldersCol()); return snap.docs.map(d=>this.folderFromDoc(d)); },
+  async getAllNotesRaw(){ const snap = await getDocs(this.notesCol()); return snap.docs.map(d=>this.noteFromDoc(d)); },
+
+  async getFolders(){ const all = await this.getAllFoldersRaw(); return all.filter(f=>!f.deletedAt && !f.isArchived); },
+  async getNotes(){ const all = await this.getAllNotesRaw(); return all.filter(n=>!n.deletedAt && !n.isArchived); },
+  async getNotesByFolder(fid){ const all = await this.getNotes(); return all.filter(n=>n.folderId===fid); },
+
+  async saveFolder(f){ await setDoc(doc(this.foldersCol(), f.id), this.folderToMap(f)); },
+  async renameFolder(id, name){ await updateDoc(doc(this.foldersCol(), id), { name }); },
+  async saveNote(n){ await setDoc(doc(this.notesCol(), n.id), this.noteToMap(n)); },
+
+  async softDeleteFolder(fid){
+    const all = await this.getAllNotesRaw();
+    const kids = all.filter(n=>n.folderId===fid);
+    const batch = writeBatch(db); const now = new Date();
+    batch.update(doc(this.foldersCol(), fid), { deletedAt: Timestamp.fromDate(now) });
+    for(const n of kids){ if(!n.deletedAt) batch.update(doc(this.notesCol(), n.id), { deletedAt: Timestamp.fromDate(now), isArchived:false, deletedWithFolder:true }); }
+    await batch.commit();
+  },
+  async permanentDeleteFolder(fid){
+    const all = await this.getAllNotesRaw(); const kids = all.filter(n=>n.folderId===fid);
+    const batch = writeBatch(db);
+    for(const n of kids) batch.delete(doc(this.notesCol(), n.id));
+    batch.delete(doc(this.foldersCol(), fid));
+    await batch.commit();
+  },
+  async restoreFolder(fid){
+    const all = await this.getAllNotesRaw(); const kids = all.filter(n=>n.folderId===fid && n.deletedWithFolder);
+    const batch = writeBatch(db);
+    batch.update(doc(this.foldersCol(), fid), { deletedAt:null });
+    for(const n of kids) batch.update(doc(this.notesCol(), n.id), { deletedAt:null, deletedWithFolder:false });
+    await batch.commit();
+  },
+  async getDeletedFolders(){
+    const all = await this.getAllFoldersRaw();
+    const expired = all.filter(f=>this.isExpired(f.deletedAt));
+    for(const f of expired) await this.permanentDeleteFolder(f.id);
+    return all.filter(f=>f.deletedAt && !this.isExpired(f.deletedAt));
+  },
+  async getNotesByDeletedFolder(fid){ const all = await this.getAllNotesRaw(); return all.filter(n=>n.folderId===fid && n.deletedAt && n.deletedWithFolder); },
+
+  async archiveFolder(f){ await updateDoc(doc(this.foldersCol(), f.id), { isArchived:true, isPinned:false }); },
+  async unarchiveFolder(f){ await updateDoc(doc(this.foldersCol(), f.id), { isArchived:false }); },
+  async archiveNote(n){ await updateDoc(doc(this.notesCol(), n.id), { isArchived:true, isPinned:false }); },
+  async unarchiveNote(n){ await updateDoc(doc(this.notesCol(), n.id), { isArchived:false }); },
+  async archiveNotes(notes){ const batch = writeBatch(db); for(const n of notes) batch.update(doc(this.notesCol(), n.id), { isArchived:true, isPinned:false }); await batch.commit(); },
+  async getArchivedFolders(){ const all = await this.getAllFoldersRaw(); return all.filter(f=>f.isArchived && !f.deletedAt); },
+  async getArchivedNotes(){ const all = await this.getAllNotesRaw(); return all.filter(n=>n.isArchived && !n.deletedAt); },
+
+  async softDeleteNote(n){ await updateDoc(doc(this.notesCol(), n.id), { deletedAt: Timestamp.fromDate(new Date()), isArchived:false }); },
+  async softDeleteNotes(notes){ const batch = writeBatch(db); const now = Timestamp.fromDate(new Date()); for(const n of notes) batch.update(doc(this.notesCol(), n.id), { deletedAt: now, isArchived:false }); await batch.commit(); },
+  async restoreNote(n){ await updateDoc(doc(this.notesCol(), n.id), { deletedAt:null, deletedWithFolder:false }); },
+  async permanentDeleteNote(id){ await deleteDoc(doc(this.notesCol(), id)); },
+  async getDeletedNotes(){
+    const all = await this.getAllNotesRaw();
+    const expired = all.filter(n=>this.isExpired(n.deletedAt));
+    if(expired.length){ const batch=writeBatch(db); for(const n of expired) batch.delete(doc(this.notesCol(), n.id)); await batch.commit(); }
+    return all.filter(n=>n.deletedAt && !this.isExpired(n.deletedAt) && !n.deletedWithFolder);
+  },
+
+  async getArchivePassword(){ const d = await getDoc(this.userDoc()); return d.exists() ? (d.data().archivePassword||null) : null; },
+  async saveArchivePassword(pw){ await setDoc(this.userDoc(), { archivePassword: pw }, { merge:true }); },
+};
+
+/* Local-only fallback store (used only if Firebase can't be reached) */
+const LocalData = (() => {
+  const KEY = 'sn_local_store_v1';
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {folders:[],notes:[],archivePassword:null}; }catch(e){ return {folders:[],notes:[],archivePassword:null}; } }
+  function save(s){ localStorage.setItem(KEY, JSON.stringify(s)); }
+  function revive(store){
+    store.folders.forEach(f=>{ f.createdAt=new Date(f.createdAt); f.deletedAt=f.deletedAt?new Date(f.deletedAt):null; });
+    store.notes.forEach(n=>{ n.createdAt=new Date(n.createdAt); n.updatedAt=new Date(n.updatedAt); n.deletedAt=n.deletedAt?new Date(n.deletedAt):null; });
+    return store;
+  }
+  return { load: ()=>revive(load()), save };
+})();
+
+/* ========================= Rendering ========================= */
+const root = $('#app');
+function render(){ root.innerHTML=''; root.appendChild(buildScreen()); }
+
+function buildScreen(){
+  switch(state.screen){
+    case 'splash': return Splash();
+    case 'auth': return AuthScreen();
+    case 'folders': return FoldersScreen();
+    case 'notesList': return NotesListScreen();
+    case 'noteView': return NoteViewScreen();
+    case 'archive': return ArchiveScreen();
+    case 'recycleBin': return RecycleBinScreen();
+    case 'lock': return LockScreen();
+    default: return Splash();
+  }
+}
+
+function Splash(){
+  return el('div',{class:'splash'},
+    el('div',{style:'font-family:var(--serif);color:var(--gold);font-size:22px;font-weight:600;'}, 'Selah Notes'),
+    el('div',{class:'spinner'})
+  );
+}
+
+/* ---------- AUTH ---------- */
+function AuthScreen(){
+  const wrap = el('div',{class:'auth-screen'});
+  wrap.appendChild(el('div',{class:'auth-logo', html:`<svg viewBox="0 0 100 100" width="76" height="76"><rect x="10" y="20" width="55" height="52" fill="none" stroke="#D4AF37" stroke-width="4" stroke-linejoin="round"/><line x1="20" y1="36" x2="50" y2="36" stroke="#D4AF37" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><line x1="20" y1="47" x2="50" y2="47" stroke="#D4AF37" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><line x1="20" y1="58" x2="42" y2="58" stroke="#D4AF37" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><path d="M70 82 L70 40 Q88 46 82 68 Z" fill="#D4AF37" stroke="#8A7430" stroke-width="1.5"/></svg>`}));
+  wrap.appendChild(el('h1',{},'Selah Notes'));
+  wrap.appendChild(el('p',{class:'tag'},'Turn Back To Jesus — write in stillness'));
+
+  if(!firebaseReady){
+    wrap.appendChild(el('div',{class:'glass auth-card'},
+      el('p',{style:'color:var(--danger);font-size:14px;line-height:1.6;'}, 'Could not reach the cloud backend. You can still use Selah Notes fully offline — your notes will be saved on this device only.'),
+      el('button',{class:'auth-submit', onclick:()=>{ enterLocalMode(); }}, 'Continue offline')
+    ));
+    return wrap;
+  }
+
+  const card = el('div',{class:'glass auth-card'});
+  const emailField = el('div',{class:'field'}, el('label',{},'Email'), el('input',{type:'email', id:'auth-email', autocomplete:'email', placeholder:'you@example.com'}));
+  const pwField = el('div',{class:'field'}, el('label',{},'Password'), el('input',{type:'password', id:'auth-pw', autocomplete:state.authMode==='signup'?'new-password':'current-password', placeholder:'••••••••'}));
+  card.appendChild(emailField); card.appendChild(pwField);
+  if(state.authError) card.appendChild(el('div',{class:'auth-error'}, state.authError));
+  const submitBtn = el('button',{class:'auth-submit'}, state.authMode==='login' ? 'Log In' : 'Create Account');
+  submitBtn.addEventListener('click', ()=>submitAuth());
+  card.appendChild(submitBtn);
+  [emailField,pwField].forEach(f=>f.querySelector('input').addEventListener('keydown', e=>{ if(e.key==='Enter') submitAuth(); }));
+
+  card.appendChild(el('div',{class:'auth-switch'},
+    state.authMode==='login' ? "Don't have an account? " : 'Already have an account? ',
+    el('b',{onclick:()=>{ state.authMode = state.authMode==='login'?'signup':'login'; state.authError=''; render(); }}, state.authMode==='login' ? 'Sign up' : 'Log in')
+  ));
+  if(state.authMode==='login'){
+    card.appendChild(el('div',{class:'auth-forgot', onclick:()=>forgotPassword()}, 'Forgot password?'));
+  }
+  wrap.appendChild(card);
+  return wrap;
+}
+
+async function submitAuth(){
+  const email = $('#auth-email').value.trim();
+  const pw = $('#auth-pw').value;
+  if(!email || !pw){ state.authError = 'Please enter both email and password.'; render(); return; }
+  state.authError = '';
+  try{
+    if(state.authMode==='login') await signInWithEmailAndPassword(auth, email, pw);
+    else await createUserWithEmailAndPassword(auth, email, pw);
+  }catch(e){
+    state.authError = friendlyAuthError(e);
+    render();
+  }
+}
+async function forgotPassword(){
+  const email = $('#auth-email')?.value.trim();
+  if(!email){ toast('Enter your email first'); return; }
+  try{ await sendPasswordResetEmail(auth, email); toast('Password reset email sent'); }
+  catch(e){ toast(friendlyAuthError(e)); }
+}
+function friendlyAuthError(e){
+  const code = e.code || '';
+  const map = {
+    'auth/invalid-email':'That email address looks invalid.',
+    'auth/user-disabled':'This account has been disabled.',
+    'auth/user-not-found':'No account found with that email.',
+    'auth/wrong-password':'Incorrect email or password.',
+    'auth/invalid-credential':'Incorrect email or password.',
+    'auth/email-already-in-use':'An account already exists with that email.',
+    'auth/weak-password':'Password should be at least 6 characters.',
+    'auth/network-request-failed':'Network error. Check your connection and try again.',
+    'auth/too-many-requests':'Too many attempts. Please wait and try again.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.':'This deployment is not yet authorized for cloud sign-in.',
+    'auth/unauthorized-domain':'This domain is not authorized in Firebase yet. Add it under Authentication → Settings → Authorized domains.',
+  };
+  return map[code] || (e.message || 'Something went wrong. Please try again.');
+}
+
+let usingLocal = false;
+function enterLocalMode(){
+  usingLocal = true;
+  state.user = { uid:'local', email:'This device (offline)' };
+  goFolders();
+}
+
+/* ---------- FOLDERS SCREEN ---------- */
+function sortFolders(list){
+  const l=[...list];
+  switch(state.folderSort){
+    case 'nameAsc': l.sort((a,b)=>a.name.toLowerCase().localeCompare(b.name.toLowerCase())); break;
+    case 'nameDesc': l.sort((a,b)=>b.name.toLowerCase().localeCompare(a.name.toLowerCase())); break;
+    case 'oldest': l.sort((a,b)=>a.createdAt-b.createdAt); break;
+    default: l.sort((a,b)=>b.createdAt-a.createdAt);
+  }
+  l.sort((a,b)=>(b.isPinned?1:0)-(a.isPinned?1:0));
+  return l;
+}
+
+function FoldersScreen(){
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  if(state.selecting){
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{state.selected.clear(); state.selecting=false; render();}, html:icon('close')}));
+    top.appendChild(el('h1',{}, `${state.selected.size} selected`));
+    top.appendChild(el('button',{class:'icon-btn danger', onclick:deleteSelectedFolders, html:icon('delete')}));
+  } else {
+    top.appendChild(el('h1',{},'Selah Notes'));
+    top.appendChild(el('button',{class:'icon-btn', onclick:showFolderSortMenu, title:'Sort', html:icon('sort')}));
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{ state.folderView = state.folderView==='list'?'grid':state.folderView==='grid'?'details':'list'; try{localStorage.setItem('sn_folder_view', state.folderView);}catch(e){} render(); }, html: icon(state.folderView==='grid'?'list':state.folderView==='details'?'details':'grid')}));
+    const avatar = el('button',{class:'avatar-btn', onclick:showAccountMenu}, initials(state.user?.email));
+    top.appendChild(avatar);
+  }
+  wrap.appendChild(top);
+
+  const searchWrap = el('div',{class:'search-wrap'});
+  const searchBox = el('div',{class:'glass search-box'});
+  searchBox.innerHTML = icon('search');
+  const input = el('input',{placeholder:'Search folders and notes...', value: state.search});
+  input.addEventListener('input', e=>onSearchChange(e.target.value));
+  searchBox.appendChild(input);
+  if(state.searching){
+    const clearBtn = el('button',{class:'icon-btn', style:'width:28px;height:28px;', onclick:()=>{ state.search=''; state.searching=false; render(); }, html:icon('close',14)});
+    searchBox.appendChild(clearBtn);
+  }
+  searchWrap.appendChild(searchBox);
+  wrap.appendChild(searchWrap);
+
+  const content = el('div',{class:'content'});
+  if(state.loading){
+    content.appendChild(el('div',{class:'splash', style:'padding-top:60px;'}, el('div',{class:'spinner'})));
+  } else if(state.searching){
+    content.appendChild(buildFolderSearchResults());
+  } else if(state.folders.length===0){
+    content.appendChild(emptyState('folder','No folders yet','Tap "New Folder" to get started'));
+  } else {
+    content.appendChild(state.folderView==='grid' ? buildFolderGrid() : buildFolderList());
+  }
+  wrap.appendChild(content);
+
+  if(!state.searching && !state.selecting){
+    wrap.appendChild(el('button',{class:'fab', onclick:createFolderDialog}, el('span',{style:'display:flex;align-items:center;',html:icon('plus',18)}), el('span',{},'New Folder')));
+  }
+  return wrap;
+}
+
+function emptyState(iconName,title,sub){
+  return el('div',{class:'empty-state'}, el('div',{html:icon(iconName,64)}), el('h3',{},title), el('p',{},sub));
+}
+
+function buildFolderList(){
+  const list = sortFolders(state.folders);
+  const c = el('div',{});
+  for(const f of list){
+    const sel = state.selected.has(f.id);
+    const count = state.noteCounts[f.id]||0;
+    const row = el('div',{class:`glass item-row ${sel?'selected':''} ${f.isPinned?'pinned':''}`});
+    row.addEventListener('click', ()=>{ if(state.selecting){ toggleSelect(state.selected, f.id); render(); } else openFolder(f); });
+    let longPressTimer;
+    row.addEventListener('touchstart', ()=>{ longPressTimer=setTimeout(()=>{ if(!state.selecting) showFolderMenu(f); }, 500); });
+    row.addEventListener('touchend', ()=>clearTimeout(longPressTimer));
+    row.addEventListener('contextmenu', e=>{ e.preventDefault(); if(!state.selecting) showFolderMenu(f); });
+    if(state.selecting) row.appendChild(el('span',{class:`select-check ${sel?'on':''}`, html:icon(sel?'check':'select',20)}));
+    row.appendChild(el('div',{class:'folder-icon'}, el('span',{html:icon('folder',20)})));
+    const info = el('div',{style:'flex:1;min-width:0;'});
+    const titleRow = el('div',{style:'display:flex;align-items:center;gap:5px;'});
+    if(f.isPinned && !state.selecting) titleRow.appendChild(el('span',{class:'pin-ico', html:icon('pin',13)}));
+    titleRow.appendChild(el('div',{class:'item-title'}, f.name));
+    info.appendChild(titleRow);
+    info.appendChild(el('div',{class:'item-sub'}, `${count} ${count===1?'note':'notes'}`));
+    if(state.folderView==='details') info.appendChild(el('div',{class:'item-date'}, `Created ${fmtDMY(f.createdAt)}`));
+    row.appendChild(info);
+    c.appendChild(row);
+  }
+  return c;
+}
+function buildFolderGrid(){
+  const list = sortFolders(state.folders);
+  const g = el('div',{class:'grid'});
+  for(const f of list){
+    const sel = state.selected.has(f.id);
+    const count = state.noteCounts[f.id]||0;
+    const card = el('div',{class:`glass ${sel?'selected':''} ${f.isPinned?'pinned':''}`});
+    card.addEventListener('click', ()=>{ if(state.selecting){ toggleSelect(state.selected, f.id); render(); } else openFolder(f); });
+    let lt; card.addEventListener('touchstart', ()=>{ lt=setTimeout(()=>{ if(!state.selecting) showFolderMenu(f); },500); });
+    card.addEventListener('touchend', ()=>clearTimeout(lt));
+    card.addEventListener('contextmenu', e=>{ e.preventDefault(); if(!state.selecting) showFolderMenu(f); });
+    const top = el('div',{style:'display:flex;align-items:center;'},
+      el('span',{style:'color:var(--gold);', html: icon(state.selecting?(sel?'check':'select'):'folder',22)}),
+      el('div',{style:'flex:1;'}),
+    );
+    if(f.isPinned && !state.selecting) top.appendChild(el('span',{style:'color:var(--gold);margin-right:4px;', html:icon('pin',13)}));
+    top.appendChild(el('span',{style:'color:var(--text-faint);font-size:12px;'}, String(count)));
+    card.appendChild(top);
+    card.appendChild(el('div',{style:'flex:1;'}));
+    card.appendChild(el('div',{class:'item-title', style:'font-size:14px;'}, f.name));
+    card.appendChild(el('div',{class:'item-sub', style:'font-size:11.5px;'}, `${count} ${count===1?'note':'notes'}`));
+    g.appendChild(card);
+  }
+  return g;
+}
+function buildFolderSearchResults(){
+  const c = el('div',{});
+  const q = state.search.trim().toLowerCase();
+  const matchedFolders = state.folders.filter(f=>f.name.toLowerCase().includes(q));
+  if(matchedFolders.length){
+    c.appendChild(el('div',{class:'item-sub', style:'margin-bottom:8px;'}, 'Folders'));
+    for(const f of matchedFolders){
+      const row = el('div',{class:'glass item-row', onclick:()=>openFolder(f)});
+      row.appendChild(el('span',{style:'color:var(--gold);', html:icon('folder',22)}));
+      row.appendChild(el('div',{class:'item-title'}, f.name));
+      c.appendChild(row);
+    }
+  }
+  if(state.searchResults.length){
+    c.appendChild(el('div',{class:'item-sub', style:'margin:10px 0 8px;'}, 'Notes'));
+    for(const n of state.searchResults){
+      const folder = state.folders.find(f=>f.id===n.folderId);
+      const row = el('div',{class:'glass item-row note-row', onclick:()=>openNote(n,false)});
+      const info = el('div',{style:'flex:1;min-width:0;'});
+      info.appendChild(el('div',{class:'item-title'}, n.title || 'Untitled'));
+      info.appendChild(el('div',{class:'item-date'}, `in ${folder?folder.name:'Unknown'}`));
+      row.appendChild(info);
+      c.appendChild(row);
+    }
+  }
+  if(!matchedFolders.length && !state.searchResults.length) c.appendChild(emptyState('search','No results','Try a different search term'));
+  return c;
+}
+
+function toggleSelect(set,id){ if(set.has(id)) set.delete(id); else set.add(id); }
+
+async function onSearchChange(v){
+  state.search = v;
+  if(!v.trim()){ state.searching=false; state.searchResults=[]; render(); return; }
+  state.searching = true;
+  const all = await Store.getNotes();
+  const q = v.trim().toLowerCase();
+  state.searchResults = all.filter(n=> n.title.toLowerCase().includes(q) || plainTextOf(n.content).toLowerCase().includes(q))
+    .sort((a,b)=>b.updatedAt-a.updatedAt);
+  render();
+  // keep focus
+  const inp = $('.search-box input'); if(inp){ inp.focus(); inp.setSelectionRange(v.length,v.length); }
+}
+
+function showFolderSortMenu(){
+  const opts = [['newest','Newest first','sort'],['oldest','Oldest first','sort'],['nameAsc','Name A → Z','sort'],['nameDesc','Name Z → A','sort']];
+  openSheet('Sort folders', opts.map(([val,label])=>({label, onClick:()=>{ state.folderSort=val; closeOverlay(); render(); }, active: state.folderSort===val })));
+}
+function showAccountMenu(){
+  const items = [
+    {label: state.user?.email || '', header:true},
+    {label:'Archive', iconName:'archive', onClick:()=>{ closeOverlay(); openArchiveFlow(); }},
+    {label:'Change Archive Password', iconName:'password', onClick:()=>{ closeOverlay(); changeArchivePassword(); }},
+    {label:'Recycle Bin', iconName:'bin', onClick:()=>{ closeOverlay(); goRecycleBin(); }},
+    {divider:true},
+    {label:'Log out', iconName:'logout', danger:true, onClick:()=>{ closeOverlay(); confirmLogout(); }},
+  ];
+  openSheet(null, items);
+}
+async function confirmLogout(){
+  const ok = await confirmDialog('Log out?', 'Your notes are safely saved to your account.', 'Log out', true);
+  if(ok){ if(usingLocal){ state.user=null; state.screen='auth'; render(); } else { await fbSignOut(auth); } }
+}
+
+function createFolderDialog(){
+  openInputDialog('New Folder','Folder name','', async (name)=>{
+    if(!name) return;
+    const f = { id:uuid(), name, createdAt:new Date(), isPinned:false, isArchived:false, deletedAt:null };
+    await Store.saveFolder(f);
+    await loadFolders();
+  });
+}
+function showFolderMenu(f){
+  const items = [
+    {label:f.name, header:true},
+    {label: f.isPinned?'Unpin':'Pin', iconName:'pin', onClick: async ()=>{ closeOverlay(); f.isPinned=!f.isPinned; await Store.saveFolder(f); await loadFolders(); }},
+    {label:'Rename', iconName:'rename', onClick:()=>{ closeOverlay(); renameFolder(f); }},
+    {label:'Move to Bin', iconName:'delete', danger:true, onClick: async ()=>{ closeOverlay(); const ok=await confirmDialog('Move to Recycle Bin?', `"${f.name}" and all its notes will be moved to the recycle bin.`, 'Move to Bin', true); if(ok){ await Store.softDeleteFolder(f.id); await loadFolders(); } }},
+    {label:'Archive', iconName:'archive', onClick: async ()=>{ closeOverlay(); const ok=await confirmDialog('Archive Folder?', `"${f.name}" will be moved to the Archive. Its notes stay safe inside it.`, 'Archive', false); if(ok){ await Store.archiveFolder(f); await loadFolders(); } }},
+    {divider:true},
+    {label:'Select', iconName:'select', onClick:()=>{ closeOverlay(); state.selected.add(f.id); state.selecting=true; render(); }},
+  ];
+  openSheet(null, items);
+}
+function renameFolder(f){
+  openInputDialog('Rename Folder','Folder name', f.name, async (name)=>{
+    if(!name || name===f.name) return;
+    await Store.renameFolder(f.id, name);
+    await loadFolders();
+  });
+}
+async function deleteSelectedFolders(){
+  const ok = await confirmDialog('Move to Recycle Bin?', `Move ${state.selected.size} folder(s) and all notes inside to the recycle bin?`, 'Move to Bin', true);
+  if(!ok) return;
+  for(const id of state.selected) await Store.softDeleteFolder(id);
+  state.selected.clear(); state.selecting=false;
+  await loadFolders();
+}
+
+async function openArchiveFlow(){
+  const saved = await Store.getArchivePassword();
+  if(!saved){ state.lockMode='setup'; state.lockNext='archive'; state.screen='lock'; render(); return; }
+  state.lockMode='verify'; state.lockNext='archive'; state.screen='lock'; render();
+}
+async function changeArchivePassword(){
+  const saved = await Store.getArchivePassword();
+  state.lockMode = saved ? 'change' : 'setup'; state.lockNext=null; state.screen='lock'; render();
+}
+
+async function openFolder(f){
+  state.currentFolder = f;
+  state.screen='notesList'; state.selected.clear(); state.selecting=false;
+  render();
+  await loadNotesForFolder(f.id);
+}
+function goFolders(){
+  state.screen='folders'; state.search=''; state.searching=false; state.selected.clear(); state.selecting=false;
+  render(); loadFolders();
+}
+function goRecycleBin(){ state.screen='recycleBin'; render(); loadBin(); }
+
+/* ---------- NOTES LIST SCREEN ---------- */
+function sortNotes(list){
+  const l=[...list];
+  switch(state.noteSort){
+    case 'oldest': l.sort((a,b)=>a.updatedAt-b.updatedAt); break;
+    case 'nameAsc': l.sort((a,b)=>a.title.toLowerCase().localeCompare(b.title.toLowerCase())); break;
+    case 'nameDesc': l.sort((a,b)=>b.title.toLowerCase().localeCompare(a.title.toLowerCase())); break;
+    default: l.sort((a,b)=>b.updatedAt-a.updatedAt);
+  }
+  l.sort((a,b)=>(b.isPinned?1:0)-(a.isPinned?1:0));
+  return l;
+}
+function plainTextOf(content){
+  if(!content) return '';
+  if(content.startsWith('[')){
+    try{
+      const ops = JSON.parse(content);
+      return ops.map(o=> typeof o.insert==='string' ? o.insert : '').join(' ').replace(/\n/g,' ').trim();
+    }catch(e){ return ''; }
+  }
+  return content.replace(/\n/g,' ');
+}
+
+function NotesListScreen(){
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  if(state.selecting){
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{state.selected.clear(); state.selecting=false; render();}, html:icon('close')}));
+    top.appendChild(el('h1',{}, `${state.selected.size} selected`));
+    top.appendChild(el('button',{class:'icon-btn', onclick:archiveSelectedNotes, html:icon('archive')}));
+    top.appendChild(el('button',{class:'icon-btn danger', onclick:deleteSelectedNotes, html:icon('delete')}));
+  } else {
+    top.appendChild(el('button',{class:'icon-btn', onclick:goFolders, html:icon('back')}));
+    top.appendChild(el('h1',{}, state.currentFolder?.name || 'Notes'));
+    top.appendChild(el('button',{class:'icon-btn', onclick:showNoteSortMenu, html:icon('sort')}));
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{ state.noteView = state.noteView==='list'?'grid':state.noteView==='details'?'list':'details'; try{localStorage.setItem('sn_note_view', state.noteView);}catch(e){} render(); }, html:icon(state.noteView==='grid'?'list':'grid')}));
+  }
+  wrap.appendChild(top);
+  const content = el('div',{class:'content', style:'padding-top:6px;'});
+  if(state.loading){ content.appendChild(el('div',{class:'splash', style:'padding-top:60px;'}, el('div',{class:'spinner'}))); }
+  else if(state.notes.length===0){ content.appendChild(emptyState('note','No notes here yet','Tap + to write your first note')); }
+  else { content.appendChild(state.noteView==='grid' ? buildNoteGrid() : buildNoteList()); }
+  wrap.appendChild(content);
+  if(!state.selecting) wrap.appendChild(el('button',{class:'fab round', onclick:createNote}, el('span',{style:'display:flex;align-items:center;',html:icon('plus',22)})));
+  return wrap;
+}
+function buildNoteList(){
+  const list = sortNotes(state.notes);
+  const c = el('div',{});
+  for(const n of list){
+    const sel = state.selected.has(n.id);
+    const row = el('div',{class:`glass item-row note-row ${sel?'selected':''} ${n.isPinned?'pinned':''}`, style:'align-items:flex-start;'});
+    row.addEventListener('click', ()=>{ if(state.selecting){ toggleSelect(state.selected,n.id); render(); } else openNote(n,false); });
+    let lt; row.addEventListener('touchstart', ()=>{ lt=setTimeout(()=>{ if(!state.selecting) showNoteMenu(n); },500); });
+    row.addEventListener('touchend', ()=>clearTimeout(lt));
+    row.addEventListener('contextmenu', e=>{ e.preventDefault(); if(!state.selecting) showNoteMenu(n); });
+    if(state.selecting) row.appendChild(el('span',{class:`select-check ${sel?'on':''}`, style:'margin-top:2px;', html:icon(sel?'check':'select',18)}));
+    const info = el('div',{style:'flex:1;min-width:0;'});
+    const titleRow = el('div',{style:'display:flex;align-items:center;gap:5px;'});
+    if(n.isPinned && !state.selecting) titleRow.appendChild(el('span',{class:'pin-ico', html:icon('pin',13)}));
+    titleRow.appendChild(el('div',{class:'item-title'}, n.title || 'Untitled'));
+    info.appendChild(titleRow);
+    const preview = plainTextOf(n.content);
+    info.appendChild(el('div',{class:'item-preview'}, preview || 'No content'));
+    info.appendChild(el('div',{class:'item-date'}, fmtDate(n.updatedAt)));
+    row.appendChild(info);
+    c.appendChild(row);
+  }
+  return c;
+}
+function buildNoteGrid(){
+  const list = sortNotes(state.notes);
+  const g = el('div',{class:'grid'});
+  for(const n of list){
+    const sel = state.selected.has(n.id);
+    const card = el('div',{class:`glass ${sel?'selected':''}`});
+    card.addEventListener('click', ()=>{ if(state.selecting){ toggleSelect(state.selected,n.id); render(); } else openNote(n,false); });
+    let lt; card.addEventListener('touchstart', ()=>{ lt=setTimeout(()=>{ if(!state.selecting) showNoteMenu(n); },500); });
+    card.addEventListener('touchend', ()=>clearTimeout(lt));
+    const top = el('div',{style:'display:flex;align-items:center;'});
+    if(n.isPinned && !state.selecting) top.appendChild(el('span',{style:'color:var(--gold);', html:icon('pin',12)}));
+    top.appendChild(el('div',{style:'flex:1;'}));
+    top.appendChild(el('span',{style:'color:var(--gold-muted);', html:icon('note',15)}));
+    card.appendChild(top);
+    card.appendChild(el('div',{class:'item-title', style:'font-size:14px;margin-top:6px;'}, n.title||'Untitled'));
+    card.appendChild(el('div',{class:'item-preview', style:'flex:1;-webkit-line-clamp:5;'}, plainTextOf(n.content)||'No content'));
+    card.appendChild(el('div',{class:'item-date'}, fmtShort(n.updatedAt)));
+    g.appendChild(card);
+  }
+  return g;
+}
+function showNoteSortMenu(){
+  const opts = [['newest','Newest first'],['oldest','Oldest first'],['nameAsc','Title A → Z'],['nameDesc','Title Z → A']];
+  openSheet('Sort notes', opts.map(([val,label])=>({label, onClick:()=>{ state.noteSort=val; closeOverlay(); render(); }, active: state.noteSort===val })));
+}
+async function createNote(){
+  const note = { id:uuid(), title:'', content:'', folderId: state.currentFolder.id, createdAt:new Date(), updatedAt:new Date(), isPinned:false, isArchived:false, deletedAt:null, deletedWithFolder:false };
+  openNote(note, true, true);
+}
+function showNoteMenu(n){
+  const items = [
+    {label: n.title||'Untitled', header:true},
+    {label: n.isPinned?'Unpin':'Pin', iconName:'pin', onClick: async ()=>{ closeOverlay(); n.isPinned=!n.isPinned; await Store.saveNote(n); await loadNotesForFolder(state.currentFolder.id); }},
+    {label:'Move to folder', iconName:'move', onClick:()=>{ closeOverlay(); moveNoteDialog(n); }},
+    {label:'Archive', iconName:'archive', onClick: async ()=>{ closeOverlay(); await Store.archiveNote(n); await loadNotesForFolder(state.currentFolder.id); }},
+    {label:'Delete', iconName:'delete', danger:true, onClick: async ()=>{ closeOverlay(); const ok=await confirmDialog('Move to Recycle Bin?', `"${n.title||'This note'}" will be moved to the recycle bin.`, 'Move', true); if(ok){ await Store.softDeleteNote(n); await loadNotesForFolder(state.currentFolder.id); } }},
+    {divider:true},
+    {label:'Select', iconName:'select', onClick:()=>{ closeOverlay(); state.selected.add(n.id); state.selecting=true; render(); }},
+  ];
+  openSheet(null, items);
+}
+async function moveNoteDialog(n){
+  const all = await Store.getFolders();
+  const others = all.filter(f=>f.id!==state.currentFolder.id);
+  if(!others.length){ toast('No other folders. Create one first.'); return; }
+  openSheet('Move to folder', others.map(f=>({label:f.name, iconName:'folder', onClick: async ()=>{ closeOverlay(); n.folderId=f.id; await Store.saveNote(n); await loadNotesForFolder(state.currentFolder.id); toast(`Moved to "${f.name}"`); } })));
+}
+async function archiveSelectedNotes(){
+  const toArchive = state.notes.filter(n=>state.selected.has(n.id));
+  await Store.archiveNotes(toArchive);
+  state.selected.clear(); state.selecting=false;
+  await loadNotesForFolder(state.currentFolder.id);
+}
+async function deleteSelectedNotes(){
+  const ok = await confirmDialog('Move to Recycle Bin?', `${state.selected.size} note(s) will be moved to the recycle bin.`, 'Move', true);
+  if(!ok) return;
+  const toDel = state.notes.filter(n=>state.selected.has(n.id));
+  await Store.softDeleteNotes(toDel);
+  state.selected.clear(); state.selecting=false;
+  await loadNotesForFolder(state.currentFolder.id);
+}
+
+/* ---------- NOTE VIEW / EDIT ---------- */
+function openNote(note, startEditing, isNew=false){
+  state.currentNote = note; state.noteIsEditing = startEditing; state.noteIsNew = isNew; state.quill = null;
+  state.screen='noteView'; render();
+}
+function NoteViewScreen(){
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  top.appendChild(el('button',{class:'icon-btn', onclick:handleNoteBack, html:icon('back')}));
+  top.appendChild(el('h1',{}, state.noteIsEditing?'Editing':'Note'));
+  if(state.noteIsEditing) top.appendChild(el('button',{class:'icon-btn', onclick:showFormatSheet, html:icon('format')}));
+  else top.appendChild(el('button',{class:'icon-btn', onclick:showExportSheet, html:icon('share')}));
+  top.appendChild(el('button',{class:'icon-btn', onclick:toggleNoteEdit, style:'color:var(--gold);'}, el('span',{html:icon(state.noteIsEditing?'check':'edit')})));
+  wrap.appendChild(top);
+
+  const card = el('div',{class:'glass note-card'});
+  const n = state.currentNote;
+  if(state.noteIsEditing){
+    const ti = el('input',{class:'note-title-input', id:'note-title-input', placeholder:'Title', value:n.title});
+    card.appendChild(ti);
+  } else {
+    card.appendChild(el('div',{class:'note-title-input', style:'cursor:default;'}, n.title?.trim() || 'Untitled'));
+  }
+  const wc = el('div',{id:'word-count'}, '0 words');
+  card.appendChild(el('div',{class:'note-meta'}, el('span',{}, `Last edited ${fmtDate(n.updatedAt)}`), wc));
+  card.appendChild(el('div',{class:'note-divider'}));
+
+  const editorHost = el('div',{style:'flex:1;display:flex;flex-direction:column;'});
+  card.appendChild(editorHost);
+  wrap.appendChild(card);
+
+  requestAnimationFrame(()=>{
+    const q = new Quill(editorHost, {
+      theme:'snow', modules:{toolbar:false},
+      placeholder:'Start writing...',
+      readOnly: !state.noteIsEditing,
+    });
+    try{
+      if(n.content && n.content.startsWith('[')) q.setContents(JSON.parse(n.content));
+      else if(n.content) q.setText(n.content);
+    }catch(e){}
+    state.quill = q;
+    updateWordCount();
+    q.on('text-change', updateWordCount);
+    if(state.noteIsEditing) setTimeout(()=>q.focus(), 80);
+  });
+  return wrap;
+}
+function updateWordCount(){
+  const el_ = $('#word-count'); if(!el_ || !state.quill) return;
+  const text = state.quill.getText().trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  el_.textContent = `${words} ${words===1?'word':'word'.concat(words===1?'':'s')}`;
+}
+async function saveCurrentNote(){
+  const n = state.currentNote;
+  const titleInput = $('#note-title-input');
+  const title = titleInput ? titleInput.value.trim() : n.title;
+  const contentJson = state.quill ? JSON.stringify(state.quill.getContents().ops) : n.content;
+  const plain = state.quill ? state.quill.getText().trim() : '';
+  if(state.noteIsNew && title==='' && plain===''){ return false; }
+  n.title = title; n.content = contentJson; n.updatedAt = new Date();
+  await Store.saveNote(n);
+  state.noteIsNew = false;
+  return true;
+}
+async function toggleNoteEdit(){
+  if(state.noteIsEditing){
+    const saved = await saveCurrentNote();
+    if(!saved){ backToNotesList(false); return; }
+    state.noteIsEditing = false;
+    render();
+  } else {
+    state.noteIsEditing = true;
+    render();
+  }
+}
+async function handleNoteBack(){
+  if(state.noteIsEditing){
+    const saved = await saveCurrentNote();
+    if(!saved){ backToNotesList(true); return; }
+    state.noteIsEditing = false;
+    render();
+    return;
+  }
+  backToNotesList(true);
+}
+function backToNotesList(pop){
+  state.screen='notesList'; render();
+  if(state.currentFolder) loadNotesForFolder(state.currentFolder.id);
+}
+function showFormatSheet(){
+  if(!state.quill) return;
+  const q = state.quill;
+  const has = (fmt)=>{ const f = q.getFormat(); return !!f[fmt]; };
+  const sheet = el('div',{class:'sheet'});
+  const card = el('div',{class:'glass'});
+  card.appendChild(el('div',{class:'sheet-title'}, 'Format Selected Text'));
+  card.appendChild(el('div',{class:'fmt-label', style:'margin-top:0;'}, 'Style'));
+  const row1 = el('div',{class:'fmt-row'});
+  [['bold','Bold'],['italic','Italic'],['underline','Underline']].forEach(([f,label])=>{
+    const b = el('button',{class:`fmt-btn ${has(f)?'active':''}`});
+    b.innerHTML = `<div style="font-weight:${f==='bold'?800:400};font-style:${f==='italic'?'italic':'normal'};text-decoration:${f==='underline'?'underline':'none'};font-size:15px;">A</div><div>${label}</div>`;
+    b.addEventListener('click', ()=>{ q.format(f, !has(f)); closeOverlay(); showFormatSheet(); });
+    row1.appendChild(b);
+  });
+  card.appendChild(row1);
+  card.appendChild(el('div',{class:'fmt-label'},'Text Size'));
+  const row2 = el('div',{class:'fmt-row'});
+  [['small','Small'],[false,'Normal'],['large','Large'],['huge','Huge']].forEach(([val,label])=>{
+    const b = el('button',{class:'fmt-btn'}, label);
+    b.addEventListener('click', ()=>{ q.format('size', val); closeOverlay(); });
+    row2.appendChild(b);
+  });
+  card.appendChild(row2);
+  card.appendChild(el('div',{class:'fmt-label'},'Text Color'));
+  const row3 = el('div',{class:'fmt-row', style:'gap:10px;'});
+  [['#D4AF37','Gold'],['#F5EFE0','White'],['#E0788A','Red']].forEach(([c,label])=>{
+    const b = el('button',{class:'color-dot', style:`background:${c}22;border-color:${c}88;color:${c};`}, label);
+    b.addEventListener('click', ()=>{ q.format('color', c); closeOverlay(); });
+    row3.appendChild(b);
+  });
+  card.appendChild(row3);
+  sheet.appendChild(card);
+  openOverlay(sheet, false);
+}
+function showExportSheet(){
+  openSheet('Export Note', [
+    {label:'Export as Text (.txt)', iconName:'note', onClick:()=>{ closeOverlay(); exportAsText(); }},
+    {label:'Export as PDF', iconName:'note', onClick:()=>{ closeOverlay(); exportAsPdf(); }},
+    {label:'Export as Image (.png)', iconName:'note', onClick:()=>{ closeOverlay(); exportAsImage(); }},
+  ]);
+}
+function exportAsText(){
+  const n = state.currentNote; const title = n.title || 'Untitled';
+  const plain = plainTextOfDelta(n.content);
+  const content = `${title}\n${'─'.repeat(title.length)}\n\n${plain}`;
+  downloadBlob(new Blob([content],{type:'text/plain'}), `${safeFilename(title)}.txt`);
+}
+function plainTextOfDelta(content){
+  if(content && content.startsWith('[')){
+    try{ const ops = JSON.parse(content); return ops.map(o=>typeof o.insert==='string'?o.insert:'').join(''); }catch(e){ return ''; }
+  }
+  return content||'';
+}
+function safeFilename(t){ return t.replace(/[^a-z0-9\-_ ]/gi,'').trim().slice(0,60) || 'note'; }
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = el('a',{href:url, download:filename}); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+  toast('Exported '+filename);
+}
+function exportAsPdf(){
+  const n = state.currentNote; const title = n.title || 'Untitled';
+  const plain = plainTextOfDelta(n.content);
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({unit:'pt', format:'a4'});
+  pdf.setFontSize(20); pdf.text(title, 40, 50);
+  pdf.setFontSize(10); pdf.setTextColor(120);
+  pdf.text(`Last edited: ${fmtShort(n.updatedAt)}, ${n.updatedAt.getFullYear()}`, 40, 68);
+  pdf.setDrawColor(200); pdf.line(40,80,555,80);
+  pdf.setFontSize(12); pdf.setTextColor(20);
+  const lines = pdf.splitTextToSize(plain || ' ', 515);
+  pdf.text(lines, 40, 105);
+  pdf.save(`${safeFilename(title)}.pdf`);
+  toast('Exported PDF');
+}
+function exportAsImage(){
+  const n = state.currentNote; const title = n.title || 'Untitled';
+  const plain = plainTextOfDelta(n.content);
+  const stage = el('div',{style:'position:fixed;left:-9999px;top:0;width:800px;padding:40px;background:linear-gradient(135deg,#1A1408,#0D0B08);border-radius:24px;border:1px solid rgba(212,175,55,.2);font-family:Georgia,serif;color:#F5EFE0;'});
+  stage.appendChild(el('div',{style:'color:#D4AF37;font-size:26px;font-weight:700;margin-bottom:6px;'}, title));
+  stage.appendChild(el('div',{style:'color:#7A715F;font-size:13px;margin-bottom:20px;font-family:sans-serif;'}, fmtDate(n.updatedAt)));
+  stage.appendChild(el('div',{style:'height:1px;background:rgba(212,175,55,.2);margin-bottom:20px;'}));
+  stage.appendChild(el('div',{style:'white-space:pre-wrap;font-size:15px;line-height:1.7;font-family:sans-serif;'}, plain));
+  document.body.appendChild(stage);
+  html2canvas(stage,{backgroundColor:null, scale:2}).then(canvas=>{
+    stage.remove();
+    canvas.toBlob(blob=>{ downloadBlob(blob, `${safeFilename(title)}.png`); });
+  }).catch(()=>{ stage.remove(); toast('Could not export image'); });
+}
+
+/* ---------- ARCHIVE SCREEN ---------- */
+function ArchiveScreen(){
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  const selecting = state.archiveSelected.size>0;
+  if(selecting){
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{state.archiveSelected.clear(); render();}, html:icon('close')}));
+    top.appendChild(el('h1',{}, `${state.archiveSelected.size} selected`));
+    top.appendChild(el('button',{class:'icon-btn', onclick:unarchiveSelected, html:icon('unarchive')}));
+    top.appendChild(el('button',{class:'icon-btn danger', onclick:deleteArchiveSelected, html:icon('delete')}));
+  } else {
+    top.appendChild(el('button',{class:'icon-btn', onclick:goFolders, html:icon('back')}));
+    top.appendChild(el('h1',{},'Archive'));
+  }
+  wrap.appendChild(top);
+  const content = el('div',{class:'content', style:'padding-top:6px;'});
+  if(state.loading){ content.appendChild(el('div',{class:'splash', style:'padding-top:60px;'}, el('div',{class:'spinner'}))); }
+  else if(!state.archiveFolders.length && !state.archiveNotes.length){ content.appendChild(emptyState('archive','Archive is empty','Long press a folder or note and select Archive')); }
+  else {
+    if(state.archiveFolders.length){
+      content.appendChild(el('div',{class:'item-sub', style:'margin-bottom:8px;'}, 'Folders'));
+      for(const f of state.archiveFolders){
+        const sel = state.archiveSelected.has(f.id);
+        const row = el('div',{class:`glass item-row ${sel?'selected':''}`});
+        row.addEventListener('click', ()=>{ if(selecting){ toggleSelect(state.archiveSelected,f.id); render(); } else openFolder(f); });
+        let lt; row.addEventListener('touchstart', ()=>{ lt=setTimeout(()=>showArchiveFolderMenu(f),500); }); row.addEventListener('touchend', ()=>clearTimeout(lt));
+        row.addEventListener('contextmenu', e=>{e.preventDefault(); showArchiveFolderMenu(f);});
+        if(selecting) row.appendChild(el('span',{class:`select-check ${sel?'on':''}`, html:icon(sel?'check':'select',18)}));
+        row.appendChild(el('div',{class:'folder-icon', style:'width:38px;height:38px;'}, el('span',{html:icon('folder',18)})));
+        row.appendChild(el('div',{class:'item-title'}, f.name));
+        content.appendChild(row);
+      }
+    }
+    if(state.archiveNotes.length){
+      content.appendChild(el('div',{class:'item-sub', style:'margin:10px 0 8px;'}, 'Notes'));
+      for(const n of state.archiveNotes){
+        const sel = state.archiveSelected.has(n.id);
+        const row = el('div',{class:`glass item-row note-row ${sel?'selected':''}`});
+        row.addEventListener('click', ()=>{ if(selecting){ toggleSelect(state.archiveSelected,n.id); render(); } else { openNote(n,false); } });
+        row.addEventListener('touchstart', ()=>{ let lt=setTimeout(()=>{ toggleSelect(state.archiveSelected,n.id); render(); },500); row.addEventListener('touchend', ()=>clearTimeout(lt), {once:true}); });
+        if(selecting) row.appendChild(el('span',{class:`select-check ${sel?'on':''}`, html:icon(sel?'check':'select',18)}));
+        const info = el('div',{style:'flex:1;'});
+        info.appendChild(el('div',{class:'item-title'}, n.title||'Untitled'));
+        info.appendChild(el('div',{class:'item-date'}, fmtShort(n.updatedAt)+', '+n.updatedAt.getFullYear()));
+        row.appendChild(info);
+        content.appendChild(row);
+      }
+    }
+  }
+  wrap.appendChild(content);
+  return wrap;
+}
+function showArchiveFolderMenu(f){
+  openSheet(f.name, [
+    {label:'Unarchive', iconName:'unarchive', onClick: async ()=>{ closeOverlay(); await Store.unarchiveFolder(f); await loadArchive(); }},
+    {label:'Move to Bin', iconName:'delete', danger:true, onClick: async ()=>{ closeOverlay(); const ok=await confirmDialog('Move to Recycle Bin?', `"${f.name}" and all its notes will be moved to the recycle bin.`,'Move to Bin',true); if(ok){ await Store.softDeleteFolder(f.id); await loadArchive(); } }},
+  ]);
+}
+async function unarchiveSelected(){
+  const fs = state.archiveFolders.filter(f=>state.archiveSelected.has(f.id));
+  const ns = state.archiveNotes.filter(n=>state.archiveSelected.has(n.id));
+  for(const f of fs) await Store.unarchiveFolder(f);
+  for(const n of ns) await Store.unarchiveNote(n);
+  state.archiveSelected.clear(); await loadArchive();
+}
+async function deleteArchiveSelected(){
+  const count = state.archiveSelected.size;
+  const ok = await confirmDialog('Move to Recycle Bin?', `${count} item(s) will be moved to the recycle bin and deleted after 30 days.`, 'Move', true);
+  if(!ok) return;
+  const fs = state.archiveFolders.filter(f=>state.archiveSelected.has(f.id));
+  const ns = state.archiveNotes.filter(n=>state.archiveSelected.has(n.id));
+  for(const f of fs) await Store.softDeleteFolder(f.id);
+  if(ns.length) await Store.softDeleteNotes(ns);
+  state.archiveSelected.clear(); await loadArchive();
+}
+
+/* ---------- RECYCLE BIN ---------- */
+function RecycleBinScreen(){
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  const selecting = state.binSelected.size>0;
+  if(selecting){
+    top.appendChild(el('button',{class:'icon-btn', onclick:()=>{state.binSelected.clear(); render();}, html:icon('close')}));
+    top.appendChild(el('h1',{}, `${state.binSelected.size} selected`));
+    top.appendChild(el('button',{class:'icon-btn', onclick:restoreBinSelected, html:icon('restore')}));
+    top.appendChild(el('button',{class:'icon-btn danger', onclick:permanentDeleteBinSelected, html:icon('delete')}));
+  } else {
+    top.appendChild(el('button',{class:'icon-btn', onclick:goFolders, html:icon('back')}));
+    top.appendChild(el('h1',{},'Recycle Bin'));
+    if(state.binItems.length) top.appendChild(el('button',{class:'icon-btn danger', onclick:emptyBin, title:'Empty bin', html:icon('empty')}));
+  }
+  wrap.appendChild(top);
+  const content = el('div',{class:'content', style:'padding-top:6px;'});
+  if(state.loading){ content.appendChild(el('div',{class:'splash', style:'padding-top:60px;'}, el('div',{class:'spinner'}))); }
+  else if(!state.binItems.length){ content.appendChild(emptyState('bin','Recycle Bin is empty','Deleted folders and notes appear here for 30 days')); }
+  else {
+    content.appendChild(el('div',{class:'item-sub', style:'margin-bottom:10px;'}, 'Items are permanently deleted 30 days after being moved here.'));
+    for(const item of state.binItems){
+      const sel = state.binSelected.has(item.id);
+      const row = el('div',{class:`glass item-row ${item.isFolder?'':'note-row'} ${sel?'selected':''}`});
+      row.addEventListener('click', ()=>{ toggleSelect(state.binSelected, item.id); render(); });
+      if(true) row.appendChild(el('span',{class:`select-check ${sel?'on':''}`, html:icon(sel?'check':'select',18)}));
+      if(item.isFolder) row.appendChild(el('div',{class:'folder-icon', style:'width:38px;height:38px;'}, el('span',{html:icon('folder',18)})));
+      const info = el('div',{style:'flex:1;'});
+      info.appendChild(el('div',{class:'item-title'}, item.displayTitle));
+      const daysLeft = 30 - Math.floor((Date.now()-item.deletedAt.getTime())/(24*60*60*1000));
+      info.appendChild(el('div',{class:'item-date'}, `${item.isFolder? item.noteCount+' notes · ':''}Deletes in ${Math.max(daysLeft,0)} day${daysLeft===1?'':'s'}`));
+      row.appendChild(info);
+      content.appendChild(row);
+    }
+  }
+  wrap.appendChild(content);
+  return wrap;
+}
+async function restoreBinSelected(){
+  const items = state.binItems.filter(i=>state.binSelected.has(i.id));
+  for(const item of items){ if(item.isFolder) await Store.restoreFolder(item.folder.id); else await Store.restoreNote(item.note); }
+  state.binSelected.clear(); await loadBin();
+}
+async function permanentDeleteBinSelected(){
+  const ok = await confirmDialog('Delete Forever?', `${state.binSelected.size} item(s) will be permanently deleted. This cannot be undone.`, 'Delete Forever', true);
+  if(!ok) return;
+  const items = state.binItems.filter(i=>state.binSelected.has(i.id));
+  for(const item of items){ if(item.isFolder) await Store.permanentDeleteFolder(item.folder.id); else await Store.permanentDeleteNote(item.note.id); }
+  state.binSelected.clear(); await loadBin();
+}
+async function emptyBin(){
+  const ok = await confirmDialog('Empty Recycle Bin?', `All ${state.binItems.length} item(s) will be permanently deleted. This cannot be undone.`, 'Empty Bin', true);
+  if(!ok) return;
+  for(const item of state.binItems){ if(item.isFolder) await Store.permanentDeleteFolder(item.folder.id); else await Store.permanentDeleteNote(item.note.id); }
+  await loadBin();
+}
+
+/* ---------- LOCK SCREEN (archive password) ---------- */
+const PW_LEN = 8;
+let lockState = { input:'', firstEntry:null, oldVerified:false, message:'', isError:false };
+function LockScreen(){
+  lockState = { input:'', firstEntry:null, oldVerified:false, message:'', isError:false };
+  return renderLock();
+}
+function renderLock(){
+  const isChange = state.lockMode==='change';
+  const needsOld = isChange && !lockState.oldVerified;
+  const isVerifyStage = state.lockMode==='verify' || needsOld;
+  let title, sub;
+  if(state.lockMode==='verify'){ title='Archive Locked'; sub='Enter your 8-digit password to unlock'; }
+  else if(needsOld){ title='Enter Current Password'; sub='Enter your current password to continue'; }
+  else if(isChange){ title = lockState.firstEntry===null?'Set New Password':'Confirm New Password'; sub = lockState.firstEntry===null?'Enter a new 8-digit password':'Enter the new password again'; }
+  else { title = lockState.firstEntry===null?'Set Archive Password':'Confirm Password'; sub = lockState.firstEntry===null?'Create an 8-digit password to protect your archive':'Enter the same password again'; }
+
+  const wrap = el('div',{style:'display:flex;flex-direction:column;flex:1;'});
+  const top = el('div',{class:'topbar'});
+  top.appendChild(el('button',{class:'icon-btn', onclick:()=>{ state.screen='folders'; render(); }, html:icon('close')}));
+  top.appendChild(el('h1',{}, title));
+  wrap.appendChild(top);
+
+  const body = el('div',{class:'lock-screen'});
+  body.appendChild(el('div',{style:'color:var(--gold);', html:icon('lock',40)}));
+  body.appendChild(el('div',{class:'lock-sub'}, sub));
+  body.appendChild(el('div',{class:`lock-msg ${lockState.isError?'err':'ok'}`}, lockState.message));
+  const dots = el('div',{class:'dots', id:'lock-dots'});
+  for(let i=0;i<PW_LEN;i++) dots.appendChild(el('div',{class:`dot ${i<lockState.input.length?(lockState.isError?'err':'filled'):''}`}));
+  body.appendChild(dots);
+  const keypad = el('div',{class:'keypad'});
+  ['1','2','3','4','5','6','7','8','9'].forEach(d=> keypad.appendChild(el('button',{class:'key', onclick:()=>onLockDigit(d)}, d)) );
+  keypad.appendChild(el('div',{class:'key empty'}));
+  keypad.appendChild(el('button',{class:'key', onclick:()=>onLockDigit('0')}, '0'));
+  keypad.appendChild(el('button',{class:'key', onclick:onLockBackspace, html:'⌫'}));
+  body.appendChild(keypad);
+  wrap.appendChild(body);
+  return wrap;
+}
+function refreshLockUI(){
+  const dots = $('#lock-dots'); if(!dots) return;
+  const msgEl = document.querySelector('.lock-msg');
+  [...dots.children].forEach((d,i)=>{ d.className = `dot ${i<lockState.input.length?(lockState.isError?'err':'filled'):''}`; });
+  if(msgEl){ msgEl.textContent = lockState.message; msgEl.className = `lock-msg ${lockState.isError?'err':'ok'}`; }
+}
+function onLockDigit(d){
+  if(lockState.input.length>=PW_LEN) return;
+  lockState.input += d; lockState.message=''; lockState.isError=false;
+  refreshLockUI();
+  if(lockState.input.length===PW_LEN) setTimeout(submitLock, 150);
+}
+function onLockBackspace(){ if(!lockState.input.length) return; lockState.input = lockState.input.slice(0,-1); refreshLockUI(); }
+document.addEventListener('keydown', (e)=>{
+  if(state.screen!=='lock') return;
+  if(e.key>='0' && e.key<='9'){ e.preventDefault(); onLockDigit(e.key); }
+  else if(e.key==='Backspace'){ e.preventDefault(); onLockBackspace(); }
+});
+async function shakeAndReset(message){
+  lockState.isError=true; lockState.message=message; refreshLockUI();
+  await new Promise(r=>setTimeout(r,400));
+  lockState.input=''; refreshLockUI();
+}
+async function submitLock(){
+  const entered = lockState.input;
+  const isChange = state.lockMode==='change';
+  const needsOld = isChange && !lockState.oldVerified;
+  const isVerifyStage = state.lockMode==='verify' || needsOld;
+  if(isVerifyStage){
+    const saved = await Store.getArchivePassword();
+    if(entered===saved){
+      if(needsOld){ lockState.oldVerified=true; lockState.input=''; lockState.message=''; lockState.isError=false; render(); }
+      else { lockSuccess(); }
+    } else { await shakeAndReset('Wrong password. Try again.'); }
+    return;
+  }
+  if(lockState.firstEntry===null){ lockState.firstEntry = entered; lockState.input=''; lockState.message=''; lockState.isError=false; render(); }
+  else {
+    if(entered===lockState.firstEntry){ await Store.saveArchivePassword(entered); lockSuccess(); }
+    else { lockState.firstEntry=null; lockState.input=''; await shakeAndReset("Passwords don't match. Start again."); }
+  }
+}
+function lockSuccess(){
+  const next = state.lockNext;
+  state.lockNext=null; state.lockMode=null;
+  if(next==='archive'){ state.screen='archive'; render(); loadArchive(); }
+  else { state.screen='folders'; render(); toast('Archive password updated'); }
+}
+
+/* ========================= Overlays: sheets / dialogs ========================= */
+function closeOverlay(){ const o = $('.overlay'); if(o) o.remove(); }
+function openOverlay(content, center){
+  closeOverlay();
+  const o = el('div',{class:`overlay ${center?'center':''}`});
+  o.addEventListener('click', e=>{ if(e.target===o) closeOverlay(); });
+  o.appendChild(content);
+  document.body.appendChild(o);
+}
+function openSheet(title, items){
+  const sheet = el('div',{class:'sheet'});
+  const card = el('div',{class:'glass'});
+  if(title) card.appendChild(el('div',{class:'sheet-title'}, title));
+  for(const it of items){
+    if(it.divider){ card.appendChild(el('div',{class:'sheet-divider'})); continue; }
+    if(it.header){ card.appendChild(el('div',{style:'padding:4px 8px 10px;color:var(--text-secondary);font-size:12.5px;'}, it.label)); continue; }
+    const row = el('div',{class:`sheet-item ${it.active?'active':''} ${it.danger?'danger':''}`, style: it.active?'background:rgba(212,175,55,.1);':''});
+    if(it.iconName) row.innerHTML = icon(it.iconName,18);
+    row.appendChild(el('span',{}, it.label));
+    row.addEventListener('click', it.onClick);
+    card.appendChild(row);
+  }
+  sheet.appendChild(card);
+  openOverlay(sheet, false);
+}
+function confirmDialog(title, message, confirmLabel, isDanger){
+  return new Promise(resolve=>{
+    const wrap = el('div',{class:'dialog-wrap'});
+    const card = el('div',{class:'glass dialog'});
+    card.appendChild(el('h3',{}, title));
+    card.appendChild(el('p',{style:'color:var(--text-secondary);font-size:14px;line-height:1.5;margin:0;'}, message));
+    const actions = el('div',{class:'dialog-actions'});
+    const cancelBtn = el('button',{class:'btn'}, 'Cancel');
+    cancelBtn.addEventListener('click', ()=>{ closeOverlay(); resolve(false); });
+    const okBtn = el('button',{class:`btn ${isDanger?'danger':'primary'}`}, confirmLabel);
+    okBtn.addEventListener('click', ()=>{ closeOverlay(); resolve(true); });
+    actions.appendChild(cancelBtn); actions.appendChild(okBtn);
+    card.appendChild(actions);
+    wrap.appendChild(card);
+    openOverlay(wrap, true);
+  });
+}
+function openInputDialog(title, placeholder, initial, onSubmit){
+  const wrap = el('div',{class:'dialog-wrap'});
+  const card = el('div',{class:'glass dialog'});
+  card.appendChild(el('h3',{}, title));
+  const input = el('input',{placeholder, value:initial||''});
+  card.appendChild(input);
+  const actions = el('div',{class:'dialog-actions'});
+  const cancelBtn = el('button',{class:'btn'}, 'Cancel'); cancelBtn.addEventListener('click', closeOverlay);
+  const okLabel = title.startsWith('New') ? 'Create' : title.startsWith('Rename') ? 'Rename' : 'Save';
+  const okBtn = el('button',{class:'btn primary'}, okLabel);
+  const submit = ()=>{ const v = input.value.trim(); closeOverlay(); onSubmit(v); };
+  okBtn.addEventListener('click', submit);
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') submit(); });
+  actions.appendChild(cancelBtn); actions.appendChild(okBtn);
+  card.appendChild(actions);
+  wrap.appendChild(card);
+  openOverlay(wrap, true);
+  setTimeout(()=>input.focus(), 50);
+}
+
+/* ========================= Store facade (Firestore or Local) ========================= */
+const Store = {
+  async getFolders(){ return usingLocal ? LocalData.load().folders.filter(f=>!f.deletedAt && !f.isArchived) : Data.getFolders(); },
+  async getNotes(){ return usingLocal ? LocalData.load().notes.filter(n=>!n.deletedAt && !n.isArchived) : Data.getNotes(); },
+  async getNotesByFolder(fid){ return usingLocal ? LocalData.load().notes.filter(n=>n.folderId===fid && !n.deletedAt && !n.isArchived) : Data.getNotesByFolder(fid); },
+  async saveFolder(f){ if(usingLocal){ const s=LocalData.load(); const i=s.folders.findIndex(x=>x.id===f.id); if(i>=0)s.folders[i]=f; else s.folders.push(f); LocalData.save(s); } else await Data.saveFolder(f); },
+  async renameFolder(id,name){ if(usingLocal){ const s=LocalData.load(); const f=s.folders.find(x=>x.id===id); if(f)f.name=name; LocalData.save(s); } else await Data.renameFolder(id,name); },
+  async saveNote(n){ if(usingLocal){ const s=LocalData.load(); const i=s.notes.findIndex(x=>x.id===n.id); if(i>=0)s.notes[i]=n; else s.notes.push(n); LocalData.save(s); } else await Data.saveNote(n); },
+  async softDeleteFolder(fid){ if(usingLocal){ const s=LocalData.load(); const f=s.folders.find(x=>x.id===fid); if(f)f.deletedAt=new Date(); s.notes.filter(n=>n.folderId===fid && !n.deletedAt).forEach(n=>{n.deletedAt=new Date(); n.isArchived=false; n.deletedWithFolder=true;}); LocalData.save(s); } else await Data.softDeleteFolder(fid); },
+  async permanentDeleteFolder(fid){ if(usingLocal){ const s=LocalData.load(); s.folders=s.folders.filter(f=>f.id!==fid); s.notes=s.notes.filter(n=>n.folderId!==fid); LocalData.save(s); } else await Data.permanentDeleteFolder(fid); },
+  async restoreFolder(fid){ if(usingLocal){ const s=LocalData.load(); const f=s.folders.find(x=>x.id===fid); if(f)f.deletedAt=null; s.notes.filter(n=>n.folderId===fid && n.deletedWithFolder).forEach(n=>{n.deletedAt=null;n.deletedWithFolder=false;}); LocalData.save(s); } else await Data.restoreFolder(fid); },
+  async getDeletedFolders(){ if(usingLocal){ const s=LocalData.load(); return s.folders.filter(f=>f.deletedAt && (Date.now()-f.deletedAt.getTime())<30*864e5); } return Data.getDeletedFolders(); },
+  async getNotesByDeletedFolder(fid){ if(usingLocal){ const s=LocalData.load(); return s.notes.filter(n=>n.folderId===fid && n.deletedAt && n.deletedWithFolder); } return Data.getNotesByDeletedFolder(fid); },
+  async archiveFolder(f){ if(usingLocal){ f.isArchived=true; f.isPinned=false; await this.saveFolder(f); } else await Data.archiveFolder(f); },
+  async unarchiveFolder(f){ if(usingLocal){ f.isArchived=false; await this.saveFolder(f); } else await Data.unarchiveFolder(f); },
+  async archiveNote(n){ if(usingLocal){ n.isArchived=true; n.isPinned=false; await this.saveNote(n); } else await Data.archiveNote(n); },
+  async unarchiveNote(n){ if(usingLocal){ n.isArchived=false; await this.saveNote(n); } else await Data.unarchiveNote(n); },
+  async archiveNotes(notes){ if(usingLocal){ for(const n of notes) await this.archiveNote(n); } else await Data.archiveNotes(notes); },
+  async getArchivedFolders(){ if(usingLocal){ return LocalData.load().folders.filter(f=>f.isArchived && !f.deletedAt); } return Data.getArchivedFolders(); },
+  async getArchivedNotes(){ if(usingLocal){ return LocalData.load().notes.filter(n=>n.isArchived && !n.deletedAt); } return Data.getArchivedNotes(); },
+  async softDeleteNote(n){ if(usingLocal){ n.deletedAt=new Date(); n.isArchived=false; await this.saveNote(n); } else await Data.softDeleteNote(n); },
+  async softDeleteNotes(notes){ if(usingLocal){ for(const n of notes) await this.softDeleteNote(n); } else await Data.softDeleteNotes(notes); },
+  async restoreNote(n){ if(usingLocal){ n.deletedAt=null; n.deletedWithFolder=false; await this.saveNote(n); } else await Data.restoreNote(n); },
+  async permanentDeleteNote(id){ if(usingLocal){ const s=LocalData.load(); s.notes=s.notes.filter(n=>n.id!==id); LocalData.save(s); } else await Data.permanentDeleteNote(id); },
+  async getDeletedNotes(){ if(usingLocal){ const s=LocalData.load(); return s.notes.filter(n=>n.deletedAt && !n.deletedWithFolder && (Date.now()-n.deletedAt.getTime())<30*864e5); } return Data.getDeletedNotes(); },
+  async getArchivePassword(){ if(usingLocal){ return LocalData.load().archivePassword; } return Data.getArchivePassword(); },
+  async saveArchivePassword(pw){ if(usingLocal){ const s=LocalData.load(); s.archivePassword=pw; LocalData.save(s); } else await Data.saveArchivePassword(pw); },
+};
+
+/* ========================= Loaders ========================= */
+async function loadFolders(){
+  state.loading = true; render();
+  try{
+    const [folders, notes] = await Promise.all([Store.getFolders(), Store.getNotes()]);
+    const counts = {}; for(const n of notes) counts[n.folderId] = (counts[n.folderId]||0)+1;
+    state.folders = folders; state.noteCounts = counts;
+  }catch(e){ toast('Could not load folders'); console.error(e); }
+  state.loading = false; render();
+}
+async function loadNotesForFolder(fid){
+  state.loading = true; render();
+  try{ state.notes = await Store.getNotesByFolder(fid); }
+  catch(e){ toast('Could not load notes'); }
+  state.loading = false; render();
+}
+async function loadArchive(){
+  state.screen='archive'; state.loading=true; render();
+  try{
+    const [folders, notes] = await Promise.all([Store.getArchivedFolders(), Store.getArchivedNotes()]);
+    notes.sort((a,b)=>b.updatedAt-a.updatedAt); folders.sort((a,b)=>b.createdAt-a.createdAt);
+    state.archiveFolders = folders; state.archiveNotes = notes;
+  }catch(e){ toast('Could not load archive'); }
+  state.loading=false; render();
+}
+async function loadBin(){
+  state.loading=true; render();
+  try{
+    const [folders, notes] = await Promise.all([Store.getDeletedFolders(), Store.getDeletedNotes()]);
+    const folderCounts = await Promise.all(folders.map(f=>Store.getNotesByDeletedFolder(f.id)));
+    const items = [
+      ...folders.map((f,i)=>({isFolder:true, folder:f, id:f.id, deletedAt:f.deletedAt, displayTitle:f.name, noteCount:folderCounts[i].length})),
+      ...notes.map(n=>({isFolder:false, note:n, id:n.id, deletedAt:n.deletedAt, displayTitle:n.title||'Untitled'})),
+    ];
+    items.sort((a,b)=>b.deletedAt-a.deletedAt);
+    state.binItems = items;
+  }catch(e){ toast('Could not load recycle bin'); }
+  state.loading=false; render();
+}
+
+/* ========================= Auth flow / boot ========================= */
+if(firebaseReady){
+  onAuthStateChanged(auth, (user)=>{
+    if(usingLocal) return;
+    if(user){ state.user = user; goFolders(); }
+    else { state.user = null; state.screen='auth'; render(); }
+  });
+} else {
+  state.screen = 'auth';
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
